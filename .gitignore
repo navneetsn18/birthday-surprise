@@ -1,0 +1,22 @@
+# Node dependencies
+node_modules/
+package-lock.json
+
+# Operating System metadata
+.DS_Store
+Thumbs.db
+
+# Vercel CLI
+.vercel/
+
+# Scraping & Verification Artifacts
+flow_tests/
+live_inspection/
+rendered_dom/
+screenshots/
+transition_tests/
+verified_output/
+verified_screenshots/
+extracted_sections/
+images/
+tools/*.png

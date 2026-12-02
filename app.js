@@ -161,15 +161,15 @@
 
     const music = getBgMusic();
     const btn = document.getElementById('btn-sound-toggle');
-    const icon = document.getElementById('sound-icon');
-    const text = document.getElementById('sound-text');
+    const iconOn = document.getElementById('sound-icon-on');
+    const iconOff = document.getElementById('sound-icon-off');
 
     if (isSoundEnabled) {
       if (music) {
         music.play().catch(() => {});
       }
-      if (icon) icon.textContent = '🔊';
-      if (text) text.textContent = 'Sound ON';
+      if (iconOn) iconOn.style.display = 'block';
+      if (iconOff) iconOff.style.display = 'none';
       if (btn) {
         btn.classList.remove('muted');
         btn.title = 'Mute Sound';
@@ -179,8 +179,8 @@
       if (music) {
         music.pause();
       }
-      if (icon) icon.textContent = '🔇';
-      if (text) text.textContent = 'Sound OFF';
+      if (iconOn) iconOn.style.display = 'none';
+      if (iconOff) iconOff.style.display = 'block';
       if (btn) {
         btn.classList.add('muted');
         btn.title = 'Unmute Sound';
@@ -262,18 +262,115 @@
     }
   }
 
-  // --- 3. Viewport Responsive Scaling ---
+  // --- 3. Viewport Responsive Scaling & Mobile Portrait Shell ---
   const canvasStage = document.getElementById('canvas-stage');
+  const stageFrame = document.getElementById('stage-frame');
+  const SPREAD_PAGES = new Set([1, 7, 8, 9]);
+  const PAGE_TITLES = {
+    1: 'Cover',
+    2: 'Make a Wish',
+    3: 'Happy Birthday',
+    4: 'A Question',
+    5: 'Pretty Please',
+    6: 'Your Gifts',
+    7: 'Love Letter',
+    8: 'Flowers',
+    9: 'Scrapbook',
+  };
+
+  let currentPage = 1;
+  let mobileSpreadHalf = 0; // 0 = Left Page (0..683), 1 = Right Page (683..1366)
+  let isMobilePortrait = false;
+
+  function detectMobilePortrait() {
+    return window.innerWidth <= 768 && window.innerHeight > window.innerWidth * 1.05;
+  }
+
+  function applyMobileTransform(frameWidth) {
+    if (!canvasStage || !stageFrame) return;
+    const isSpread = SPREAD_PAGES.has(currentPage);
+    if (isSpread) {
+      const scale = frameWidth / 683;
+      const frameHeight = Math.round(768 * scale);
+      stageFrame.style.width = `${frameWidth}px`;
+      stageFrame.style.height = `${frameHeight}px`;
+      const offsetX = mobileSpreadHalf === 1 ? -683 * scale : 0;
+      canvasStage.style.transform = `translate3d(${offsetX}px, 0, 0) scale(${scale})`;
+    } else {
+      const scale = frameWidth / 1366;
+      const frameHeight = Math.round(768 * scale);
+      stageFrame.style.width = `${frameWidth}px`;
+      stageFrame.style.height = `${frameHeight}px`;
+      canvasStage.style.transform = `translate3d(0, 0, 0) scale(${scale})`;
+    }
+  }
 
   function resizeStage() {
     if (!canvasStage) return;
     const windowWidth = window.innerWidth;
     const windowHeight = window.innerHeight;
-    const scaleX = windowWidth / 1366;
-    const scaleY = windowHeight / 768;
-    const scale = Math.min(scaleX, scaleY);
+    isMobilePortrait = detectMobilePortrait();
 
-    canvasStage.style.transform = `scale(${scale})`;
+    document.documentElement.classList.toggle('mobile-portrait', isMobilePortrait);
+    document.body.classList.toggle('mobile-portrait', isMobilePortrait);
+
+    if (isMobilePortrait) {
+      const frameWidth = Math.min(windowWidth - 24, 440);
+      applyMobileTransform(frameWidth);
+    } else {
+      if (stageFrame) {
+        stageFrame.style.width = '';
+        stageFrame.style.height = '';
+      }
+      const pad = windowWidth >= 1024 ? 28 : 12;
+      const scaleX = (windowWidth - pad) / 1366;
+      const scaleY = (windowHeight - pad) / 768;
+      const scale = Math.min(scaleX, scaleY);
+      canvasStage.style.transform = `scale(${scale})`;
+    }
+  }
+
+  window.setMobileSpreadHalf = function (half) {
+    mobileSpreadHalf = half === 1 ? 1 : 0;
+    document.querySelectorAll('#mobile-spread-toggle .spread-tab').forEach((tab) => {
+      tab.classList.toggle('active', Number(tab.dataset.half) === mobileSpreadHalf);
+    });
+    if (isMobilePortrait) {
+      const frameWidth = Math.min(window.innerWidth - 24, 440);
+      applyMobileTransform(frameWidth);
+    }
+  };
+
+  window.toggleMobileLetterExpand = function () {
+    const card = document.getElementById('mobile-letter-card');
+    const btn = document.getElementById('mobile-letter-toggle');
+    if (!card || !btn) return;
+    const expanded = card.classList.toggle('expanded');
+    btn.textContent = expanded ? 'Collapse' : 'Expand';
+  };
+
+  function setupMobileSwipe() {
+    if (!stageFrame) return;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    stageFrame.addEventListener('touchstart', (e) => {
+      if (!isMobilePortrait || e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    stageFrame.addEventListener('touchend', (e) => {
+      if (!isMobilePortrait || !SPREAD_PAGES.has(currentPage) || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (dx < 0 && mobileSpreadHalf === 0) {
+          window.setMobileSpreadHalf(1);
+        } else if (dx > 0 && mobileSpreadHalf === 1) {
+          window.setMobileSpreadHalf(0);
+        }
+      }
+    }, { passive: true });
   }
 
   window.addEventListener('resize', resizeStage);
@@ -281,7 +378,6 @@
   resizeStage();
 
   // --- 4. Page Router & Directional Canva Slide Transitions ---
-  let currentPage = 1;
   let transitionTimer = null;
 
   window.getCurrentPage = function () {
@@ -302,8 +398,88 @@
     }
 
     updateNavPill(pageNum);
+    updateMobileShell(pageNum);
     onPageEnter(pageNum);
   }
+
+  function updateMobileShell(pageNum) {
+    const badge = document.getElementById('mobile-page-badge');
+    if (badge) {
+      badge.textContent = `${pageNum} / 9 · ${PAGE_TITLES[pageNum] || ''}`;
+    }
+
+    const spreadToggle = document.getElementById('mobile-spread-toggle');
+    if (spreadToggle) {
+      spreadToggle.style.display = SPREAD_PAGES.has(pageNum) ? 'inline-flex' : 'none';
+    }
+
+    // Default to Left Page on new spread entry
+    mobileSpreadHalf = 0;
+    document.querySelectorAll('#mobile-spread-toggle .spread-tab').forEach((tab) => {
+      tab.classList.toggle('active', Number(tab.dataset.half) === 0);
+    });
+
+    const letterCard = document.getElementById('mobile-letter-card');
+    const letterBody = document.getElementById('mobile-letter-body');
+    const letterToggle = document.getElementById('mobile-letter-toggle');
+    if (letterCard && letterBody) {
+      if (pageNum === 7 && window.BDAY_CONFIG?.letters?.gift1Letter) {
+        letterCard.style.display = 'flex';
+        letterCard.classList.remove('expanded');
+        if (letterToggle) letterToggle.textContent = 'Expand';
+        letterBody.textContent = window.BDAY_CONFIG.letters.gift1Letter;
+      } else if (pageNum === 9 && window.BDAY_CONFIG?.letters?.gift3Letter) {
+        letterCard.style.display = 'flex';
+        letterCard.classList.remove('expanded');
+        if (letterToggle) letterToggle.textContent = 'Expand';
+        letterBody.textContent = window.BDAY_CONFIG.letters.gift3Letter;
+      } else {
+        letterCard.style.display = 'none';
+      }
+    }
+
+    const dock = document.getElementById('mobile-action-dock');
+    if (dock) {
+      const actionsByPage = {
+        1: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(2)">Open Your Card →</button>
+            <div class="mobile-spread-hint">Swipe card or tap "Right Page" to see full cover</div>`,
+        2: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="triggerCakeBlow()">🕯️ Blow Out Candles</button>`,
+        3: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(4)">Open Your Gifts →</button>`,
+        4: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(6)">YES, Show Me! 💖</button>
+            <button type="button" class="mobile-btn mobile-btn-soft" onclick="goToPage(5)">No</button>`,
+        5: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(4)">Okay, Let Me See! 🥺</button>`,
+        6: `<button type="button" class="mobile-btn mobile-btn-soft" onclick="goToPage(7)">🎁 Gift 1</button>
+            <button type="button" class="mobile-btn mobile-btn-soft" onclick="goToPage(8)">💐 Gift 2</button>
+            <button type="button" class="mobile-btn mobile-btn-soft" onclick="goToPage(9)">📖 Gift 3</button>`,
+        7: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(6, 'backward')">🎁 Another Gift</button>
+            <button type="button" class="mobile-btn" onclick="goToPage(1, 'backward')">🔄 Replay</button>`,
+        8: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(6, 'backward')">🎁 Another Gift</button>
+            <button type="button" class="mobile-btn" onclick="goToPage(1, 'backward')">🔄 Replay</button>`,
+        9: `<button type="button" class="mobile-btn mobile-btn-primary" onclick="goToPage(6, 'backward')">🎁 Another Gift</button>
+            <button type="button" class="mobile-btn" onclick="goToPage(1, 'backward')">🔄 Replay</button>`,
+      };
+      dock.innerHTML = actionsByPage[pageNum] || '';
+    }
+
+    if (isMobilePortrait) {
+      const frameWidth = Math.min(window.innerWidth - 24, 440);
+      applyMobileTransform(frameWidth);
+    }
+  }
+
+  window.triggerCakeBlow = function () {
+    initAudio();
+    playBlowSound();
+    const cakeImg = document.querySelector('#page-2 #__id8 img');
+    if (cakeImg) {
+      cakeImg.style.transition = 'transform 0.3s cubic-bezier(0.2, 1, 0.3, 1), filter 0.3s ease';
+      cakeImg.style.transform = 'scale(0.92)';
+      cakeImg.style.filter = 'drop-shadow(0 0 4px rgba(255, 180, 0, 0.3))';
+    }
+    setTimeout(() => {
+      goToPage(3);
+    }, 350);
+  };
 
   function updateNavPill(pageNum) {
     const navPill = document.getElementById('nav-pill');
@@ -372,6 +548,7 @@
     }
 
     updateNavPill(pageNum);
+    updateMobileShell(pageNum);
 
     // After animation duration (650ms), settle the page state
     transitionTimer = setTimeout(() => {
@@ -765,6 +942,8 @@
     localStorage.setItem('bday_custom_letters', JSON.stringify(window.BDAY_CONFIG.letters));
     if (currentPage === 7) {
       typewriterEffect('cust-letter-1-display', val);
+      const mobileBody = document.getElementById('mobile-letter-body');
+      if (mobileBody) mobileBody.textContent = val;
     }
   };
 
@@ -773,6 +952,8 @@
     localStorage.setItem('bday_custom_letters', JSON.stringify(window.BDAY_CONFIG.letters));
     if (currentPage === 9) {
       typewriterEffect('cust-letter-3-display', val);
+      const mobileBody = document.getElementById('mobile-letter-body');
+      if (mobileBody) mobileBody.textContent = val;
     }
   };
 
@@ -853,6 +1034,8 @@ window.BDAY_CONFIG = ${JSON.stringify(window.BDAY_CONFIG, null, 2)};
     applyPhotoConfig();
     initEditMode();
     setupAudioAutoStart();
+    setupMobileSwipe();
+    resizeStage();
 
     // Check URL hash for initial page
     let initialPage = 1;

@@ -424,17 +424,17 @@
     const letterToggle = document.getElementById('mobile-letter-toggle');
     if (letterCard && letterBody) {
       if (pageNum === 7 && window.BDAY_CONFIG?.letters?.gift1Letter) {
-        letterCard.style.display = 'flex';
+        letterCard.classList.add('has-letter');
         letterCard.classList.remove('expanded');
         if (letterToggle) letterToggle.textContent = 'Expand';
         letterBody.textContent = window.BDAY_CONFIG.letters.gift1Letter;
       } else if (pageNum === 9 && window.BDAY_CONFIG?.letters?.gift3Letter) {
-        letterCard.style.display = 'flex';
+        letterCard.classList.add('has-letter');
         letterCard.classList.remove('expanded');
         if (letterToggle) letterToggle.textContent = 'Expand';
         letterBody.textContent = window.BDAY_CONFIG.letters.gift3Letter;
       } else {
-        letterCard.style.display = 'none';
+        letterCard.classList.remove('has-letter');
       }
     }
 
@@ -662,10 +662,10 @@
       if (currentPage === 7) {
         letterBox.style.cssText = `
           position: absolute;
-          top: 135px;
-          left: 110px;
-          width: 440px;
-          height: 520px;
+          top: 155px;
+          left: 148px;
+          width: 385px;
+          height: 495px;
           font-family: 'Crafty Girls', cursive, sans-serif;
           font-size: 14.5px;
           line-height: 1.65;
@@ -698,11 +698,8 @@
     }
 
     // Hide original static spans on that page so typewriter text shines cleanly
-    if (currentPage === 7) {
+    if (currentPage === 7 || currentPage === 9) {
       const origSpans = pageEl.querySelectorAll('p, .a_GcMg');
-      origSpans.forEach((s) => (s.style.visibility = 'hidden'));
-    } else if (currentPage === 9) {
-      const origSpans = pageEl.querySelectorAll('.a_GcMg');
       origSpans.forEach((s) => (s.style.visibility = 'hidden'));
     }
 

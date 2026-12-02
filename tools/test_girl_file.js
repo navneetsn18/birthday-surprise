@@ -39,3 +39,4 @@ const rootDir = path.resolve(__dirname, '..');
     console.error('Test error:', err);
   }
 })();
+

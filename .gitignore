@@ -20,3 +20,4 @@ verified_screenshots/
 extracted_sections/
 images/
 tools/*.png
+.vercel

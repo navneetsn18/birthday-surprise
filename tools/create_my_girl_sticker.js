@@ -155,3 +155,4 @@ const fs = require('fs');
   console.log('Saved:', outPath);
   await browser.close();
 })();
+
